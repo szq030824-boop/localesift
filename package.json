@@ -1,0 +1,20 @@
+{
+  "name": "localesift",
+  "version": "0.1.0",
+  "description": "Compare translated JSON catalogs locally or in CI, including placeholder integrity.",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "./src/audit.js",
+  "bin": { "localesift": "./bin/localesift.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/pack.js",
+    "demo": "node bin/localesift.js examples/en.json examples/zh-CN.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/szq030824-boop/localesift.git"
+  },
+  "keywords": ["i18n", "json", "localization", "translation", "cli"]
+}

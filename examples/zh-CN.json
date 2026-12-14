@@ -1,0 +1,10 @@
+{
+  "trip": {
+    "welcome": "你好，{user}！",
+    "gate": "{{gate}} 号登机口",
+    "bags": "",
+    "alert": "是"
+  },
+  "help": "获取帮助",
+  "oldFare": "原票价"
+}

@@ -1,0 +1,10 @@
+{
+  "trip": {
+    "welcome": "Hello, {name}!",
+    "gate": "Gate {{gate}}",
+    "departure": "Departure time",
+    "bags": "Checked bags",
+    "alert": true
+  },
+  "help": "Get help"
+}

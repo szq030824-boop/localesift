@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Compare JSON translations privately in your browser. Find missing keys, broken placeholders, blank translations and type mismatches.">
+  <title>LocaleSift · JSON translation checker</title>
+  <link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 5v6h6M3.1 11A9 9 0 1 1 5 18"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 18l2-7h17l-2 7a2 2 0 0 1-2 1.5H5A2 2 0 0 1 3 18Z"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM13 3v6h6M9 13h6m-6 4h4"/></symbol>
+    <symbol id="jump" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="funnel" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-9 6h6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="1" y="1" width="34" height="34" rx="10" fill="#087b66"/>
+          <path d="m7 12 11-5 11 5-11 5Z" fill="#fff"/>
+          <path d="m7 18 4-1.8 7 3.2 7-3.2 4 1.8-11 5Z" fill="#a4efce"/>
+          <path d="m7 24 4-1.8 7 3.2 7-3.2 4 1.8-11 5Z" fill="#68dcb2"/>
+        </svg>
+        LocaleSift
+      </div>
+      <div class="right">
+        <span class="privacy"><svg class="icon"><use href="#lock"/></svg><span data-i="privacy"></span></span>
+        <button class="quiet" id="lang"><svg class="icon"><use href="#globe"/></svg><span data-i="lang"></span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div>
+        <h1 data-i="title"></h1>
+        <p data-i="sub"></p>
+      </div>
+      <div class="actions">
+        <button id="example"><svg class="icon"><use href="#refresh"/></svg><span data-i="example"></span></button>
+        <button id="save" class="primary"><svg class="icon"><use href="#download"/></svg><span data-i="save"></span></button>
+      </div>
+    </section>
+    <div class="panes">
+      <section class="pane" id="source">
+        <div class="pane-top">
+          <label class="tag" for="source-text" data-i="source"></label>
+          <bdi class="name">en.json</bdi>
+          <button class="quiet open"><svg class="icon"><use href="#folder"/></svg><span data-i="open"></span></button>
+          <input type="file" hidden accept=".json,application/json">
+        </div>
+        <div class="editor">
+          <pre class="lines" aria-hidden="true"></pre>
+          <div class="code">
+            <pre class="tokens" aria-hidden="true"></pre>
+            <textarea id="source-text" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off">{
+  "trip": {
+    "welcome": "Hello, {name}!",
+    "gate": "Gate {{gate}}",
+    "departure": "Departure time",
+    "bags": "Checked bags",
+    "alert": true
+  },
+  "help": "Get help"
+}</textarea>
+          </div>
+        </div>
+        <p class="error" role="alert" hidden></p>
+      </section>
+      <button class="swap" id="reverse" data-title="swap"><svg class="icon"><use href="#swap"/></svg></button>
+      <section class="pane" id="target">
+        <div class="pane-top">
+          <label class="tag" for="target-text" data-i="target"></label>
+          <bdi class="name">zh-CN.json</bdi>
+          <button class="quiet open"><svg class="icon"><use href="#folder"/></svg><span data-i="open"></span></button>
+          <input type="file" hidden accept=".json,application/json">
+        </div>
+        <div class="editor">
+          <pre class="lines" aria-hidden="true"></pre>
+          <div class="code">
+            <pre class="tokens" aria-hidden="true"></pre>
+            <textarea id="target-text" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off">{
+  "trip": {
+    "welcome": "你好，{user}！",
+    "gate": "{{gate}} 号登机口",
+    "bags": "",
+    "alert": "是"
+  },
+  "help": "获取帮助",
+  "oldFare": "原票价"
+}</textarea>
+          </div>
+        </div>
+        <p class="error" role="alert" hidden></p>
+      </section>
+    </div>
+    <section class="report" aria-labelledby="report-title">
+      <div class="report-head">
+        <div class="heading">
+          <h2 id="report-title" data-i="report"></h2>
+          <span id="count" aria-live="polite"></span>
+        </div>
+        <div class="actions">
+          <label class="filter"><svg class="icon"><use href="#funnel"/></svg><select id="filter" data-title="filter"></select></label>
+          <button class="quiet" id="export"><svg class="icon"><use href="#file"/></svg><span data-i="export"></span></button>
+        </div>
+      </div>
+      <div class="grid labels" aria-hidden="true">
+        <span data-i="issue"></span><span data-i="path"></span><span data-i="sourceVal"></span><span data-i="targetVal"></span>
+      </div>
+      <div id="results"></div>
+      <button id="more" hidden data-i="more"></button>
+    </section>
+    <footer><span data-i="tip"></span><span>LocaleSift 0.1.0</span></footer>
+  </main>
+  <template id="row">
+    <button class="grid row">
+      <span class="badge"></span><bdi class="pointer"></bdi><bdi class="before"></bdi><bdi class="after"></bdi>
+      <svg class="icon"><use href="#jump"/></svg>
+    </button>
+  </template>
+  <script src="src/audit.js"></script>
+  <script src="src/locations.js"></script>
+  <script src="web/app.js"></script>
+</body>
+</html>
