@@ -6,7 +6,7 @@ LocaleSift compares JSON translations with a reference file. If a translator cha
 
 ## Try it in a browser
 
-1. Choose **Code → Download ZIP** on [GitHub](https://github.com/szq030824-boop/localesift), extract the archive and open `index.html`. Keep the surrounding folders in place.
+1. [Download the single-file editor](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html) and open it locally. From a source checkout, open `index.html` with the surrounding folders in place.
 2. Drag [en.json](examples/en.json) into the source pane and [zh-CN.json](examples/zh-CN.json) into the translation pane. You can also choose files or paste JSON. Both panes are editable and checks run as you type.
 3. Filter by `placeholder` and click `/trip/welcome` to select the translation. Change `{user}` to `{name}`. For a missing key, clicking the finding selects the source value instead.
 4. Save the edited translation or export a JSON report. Compare your changes with [the corrected example](examples/zh-CN.fixed.json).

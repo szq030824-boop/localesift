@@ -25,3 +25,30 @@ jobs:
       - run: node --test
       - run: node scripts/pack.js
       - run: node bin/localesift.js examples/en.json examples/zh-CN.fixed.json --format github
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the tagged version
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          node scripts/pack.js
+          cd dist
+          sha256sum localesift.html > SHA256SUMS
+      - name: Publish the offline editor and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/localesift.html dist/SHA256SUMS \
+            --verify-tag --title "LocaleSift $GITHUB_REF_NAME" \
+            --notes "Download **localesift.html** and open it in your browser to check JSON translations offline. The source archive includes the Node.js CLI, sample catalogs, tests and documentation in English and Simplified Chinese."

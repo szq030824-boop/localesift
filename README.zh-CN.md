@@ -6,7 +6,7 @@ LocaleSift 用基准 JSON 文件检查译文。例如，原文是 `Hello, {name}
 
 ## 在浏览器里试用
 
-1. 在 [GitHub 仓库](https://github.com/szq030824-boop/localesift)选择 **Code → Download ZIP**，解压后直接打开 `index.html`。请保留同目录下的文件夹。
+1. [下载单文件编辑器](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html)，双击即可离线使用。如果下载了完整源码，解压后打开 `index.html`，并保留同目录下的文件夹。
 2. 把 [en.json](examples/en.json) 拖进原文区，把 [zh-CN.json](examples/zh-CN.json) 拖进译文区。也可以选择文件或粘贴 JSON。两侧都能编辑，修改后会自动检查。
 3. 筛选占位符问题，点击 `/trip/welcome` 即可选中译文。把 `{user}` 改为 `{name}`，这条提示就会消失。如果译文缺少某个键，点击对应问题会选中原文里的值。
 4. 保存修改后的译文，或导出 JSON 报告。可以用[修正后的示例](examples/zh-CN.fixed.json)核对结果。
