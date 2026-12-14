@@ -1,27 +1,59 @@
 # LocaleSift
 
-[简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+**[Try the online editor](https://szq030824-boop.github.io/localesift/)** · [Download the offline editor](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
-LocaleSift compares JSON translations with a reference file. If a translator changes `Hello, {name}!` to `你好，{user}！`, it shows which placeholder changed and where to fix it. The offline editor and the command line share the [same checks](src/audit.js).
+Check game dialogue, menus and rewards before shipping a language pack. LocaleSift compares **Lua, CSV and JSON** catalogs and points to the value that needs attention. The bilingual browser editor processes files locally. The CLI uses the [same checks](src/audit.js).
 
-## Try it in a browser
+## Try a game translation
 
-1. [Download the single-file editor](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html) and open it locally. From a source checkout, open `index.html` with the surrounding folders in place.
-2. Drag [en.json](examples/en.json) into the source pane and [zh-CN.json](examples/zh-CN.json) into the translation pane. You can also choose files or paste JSON. Both panes are editable and checks run as you type.
-3. Filter by `placeholder` and click `/trip/welcome` to select the translation. Change `{user}` to `{name}`. For a missing key, clicking the finding selects the source value instead.
-4. Save the edited translation or export a JSON report. Compare your changes with [the corrected example](examples/zh-CN.fixed.json).
+1. Open the [online editor](https://szq030824-boop.github.io/localesift/). Load [game.csv](examples/game.csv) and compare two columns of the same table. Choose `en` as the source and `zh-CN` as the translation. Each pane highlights its selected language. Edits to a linked sheet appear on both sides. Choose **Separate files** to edit independently.
+2. Select a finding to jump to its value. At `/quest.welcome`, replace `{name}` with `{player}`. The placeholder warning should clear as you edit.
+3. Restore the color tag around the coin reward and the line break in the battle prompt. Compare your file with [game.fixed.csv](examples/game.fixed.csv), which passes all checks.
+4. Save the edited translation in its original format or export a JSON report.
 
-The editor runs locally in English or Simplified Chinese. To take a single file with you, run `node scripts/pack.js` and copy `dist/localesift.html`.
+You can paste these rows from the sample table directly into the editor. The line break inside the quoted English prompt is intentional.
 
-## Check several languages
+```csv
+key,en,zh-CN
+quest.welcome,"Welcome back, {player}!",欢迎回来，{name}！
+reward.coins,Received <color=#FFD45A>{count} coins</color>,获得了 {count} 枚金币
+battle.ready,"Ready?
+Tap to begin",准备好了吗？点击开始
+```
 
-Use Node.js 20 or newer. Run this from the repository root with no dependencies to install.
+For two files, drop [game.en.lua](examples/game.en.lua) and [game.zh-CN.lua](examples/game.zh-CN.lua) into the source and translation panes. You can also paste text. Filter the results by issue type. Selecting a missing key takes you to its value in the source.
+
+To work offline, open the [single HTML file](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html) locally. From a source checkout, open `index.html` with its folders in place or run `node scripts/pack.js` to create `dist/localesift.html`.
+
+## Input formats
+
+Use UTF-8 files. The CLI selects the format by file extension.
+
+| Format | Structure | Example |
+| --- | --- | --- |
+| Lua | A static table such as `return { title = "Play" }`. Nested tables and quoted string keys are supported. LocaleSift reads data without executing Lua. Export computed translations as a static table first. | [English](examples/game.en.lua) · [Chinese](examples/game.zh-CN.lua) |
+| CSV | Comma-separated values with a header row. The first column holds unique, nonempty keys. Choose a language by its header, defaulting to the first value column. Quote cells containing commas or newlines and double embedded quotes. | [Three columns](examples/game.csv) |
+| JSON | A top-level object with nested objects or arrays. When a key occurs twice, `JSON.parse` keeps the last value. | [English](examples/en.json) · [Chinese](examples/zh-CN.json) · [Corrected](examples/zh-CN.fixed.json) |
+
+Paths use JSON Pointer. A dot in a key is literal, so a CSV key `quest.welcome` maps to `/quest.welcome`. A nested JSON or Lua entry under `quest` and then `welcome` maps to `/quest/welcome`. Inside a key, `~1` represents a slash and `~0` represents a tilde.
+
+## Run the CLI
+
+Use Node.js 20 or newer. Run each command from the repository root with no dependencies to install. The first two examples report the same three problems and exit with code `1`. The corrected CSV exits with code `0`.
+
+```sh
+node bin/localesift.js examples/game.en.lua examples/game.zh-CN.lua
+node bin/localesift.js examples/game.csv --source-column en --target-column zh-CN
+node bin/localesift.js examples/game.fixed.csv --source-column en --target-column zh-CN
+```
+
+To check multiple targets against the same source, pass their paths after the source file.
 
 ```sh
 node bin/localesift.js examples/en.json examples/zh-CN.json examples/zh-CN.fixed.json
 ```
 
-The first translation deliberately contains one example of each issue. This command exits with code `1`.
+The first JSON translation deliberately includes five issues, so this command exits with code `1`.
 
 ```text
 [FAIL] examples/zh-CN.json
@@ -64,7 +96,13 @@ With LocaleSift checked out under `tools/localesift` in your project, add this s
 
 ## What gets checked
 
-- Use UTF-8 JSON with an object at the root. Nested objects match by key and arrays by index. A missing or extra subtree produces one finding. Paths use JSON Pointer, with `~1` for `/` and `~0` for `~` inside a key.
-- A blank translation counts as empty only when its source has text. LocaleSift compares JSON types but does not grade translation quality or compare numeric and boolean values.
-- Named placeholders such as `{name}`, `{{user.id}}` and `${count}` must keep their spelling, syntax and occurrence count. Named and numbered tokens like `%1$s` can move. Unnumbered printf tokens such as `%s %d` must keep their order. `%%` is a literal percent sign.
-- The scanner recognizes common patterns. It does not parse ICU plurals or validate full formatting expressions. As with `JSON.parse`, only the last value of a duplicate key survives.
+| Code | What to inspect |
+| --- | --- |
+| `missing` / `extra` | A key or array item exists on only one side. A missing or extra subtree produces a single finding. |
+| `type` | Corresponding values have different types, such as a boolean and a string. CSV cell values are strings. |
+| `empty` | The translation is empty or whitespace only, although the source has text. |
+| `placeholder` | Preserve the spelling, syntax and count of tokens like `{player}`, `{{user.id}}` and `${count}`. Named and numbered tokens such as `%1$s` can move. Plain `%s %d` arguments must keep their order. `%%` is a literal percent sign. |
+| `markup` | Check common rich-text tags such as `<b>` and `<color=#FFD45A>` for lost formatting, changed parameters or broken nesting. |
+| `control` | Compare line breaks and tabs, including literal `\n` and `\t` sequences. |
+
+Objects match by key and arrays by index. The checker cannot judge translation quality, compare the meaning of numeric or boolean values, interpret full ICU plural rules or simulate every game engine's text renderer.

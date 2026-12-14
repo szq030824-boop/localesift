@@ -4,24 +4,33 @@
 const { readFileSync } = require('node:fs');
 const { version } = require('../package.json');
 const { audit } = require('../src/audit.js');
+const { detect, parse } = require('../src/catalog.js');
+const { resolve } = require('node:path');
 
-const help = `Usage: localesift SOURCE.json TARGET.json [TARGET2.json ...] [options]
+const help = `Usage: localesift SOURCE TARGET [TARGET2 ...] [options]
+       localesift SHEET.csv --source-column NAME --target-column NAME [options]
 
-Compare one or more translations against a reference JSON object.
+Compare game translations in JSON objects, Lua tables or CSV files.
+The first CSV column contains keys. The first value column is the default.
 
+  --source-column NAME        Select the source CSV header
+  --target-column NAME        Select this header in every CSV target
   --format text|json|github   Text (default), JSON or GitHub Actions annotations
   --allow-extra               Ignore keys and array items found only in a target
   --                          Treat all remaining arguments as file paths
   -h, --help                  Show this help
   -v, --version               Show the version
 
-Example: localesift en.json fr.json zh.json --format github
+Examples:
+  localesift en.json fr.lua zh.csv --format github
+  localesift game.csv --source-column en --target-column zh-CN
 Exit codes: 0 clean, 1 discrepancies, 2 invalid arguments or input.`;
 
 function parseArgs(args) {
   const files = [];
   let format = 'text';
   let allowExtra = false;
+  const columns = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') {
@@ -37,17 +46,29 @@ function parseArgs(args) {
       if (!['text', 'json', 'github'].includes(format)) {
         throw new Error('--format requires text, json or github');
       }
+    } else if (/^--(?:source|target)-column(?:=|$)/.test(arg)) {
+      const option = arg.split('=', 1)[0];
+      const value = arg === option ? args[++i] : arg.slice(option.length + 1);
+      if (!value?.trim() || (arg === option && value.startsWith('--'))) {
+        throw new Error(`${option} requires a CSV header name`);
+      }
+      if (columns[option]) throw new Error(`Duplicate option ${option}`);
+      columns[option] = value;
     } else if (arg.startsWith('-')) {
       throw new Error(`Unknown option ${arg}. Use --help for usage.`);
     } else {
       files.push(arg);
     }
   }
-  if (files.length < 2) throw new Error('Specify a source and at least one target. Use --help for usage.');
-  return { files, format, allowExtra };
+  const sourceColumn = columns['--source-column'];
+  const targetColumn = columns['--target-column'];
+  if (!files.length || (files.length === 1 && !(sourceColumn && targetColumn))) {
+    throw new Error('Specify a source and at least one target, or a CSV with both column options. Use --help for usage.');
+  }
+  return { files, format, allowExtra, sourceColumn, targetColumn };
 }
 
-function loadLocale(file) {
+function readLocale(file) {
   let bytes;
   try {
     bytes = readFileSync(file);
@@ -61,18 +82,15 @@ function loadLocale(file) {
   } catch {
     throw new Error(`${file}: expected UTF-8 text`);
   }
-  let value;
+  return { file, text, kind: detect(file, text) };
+}
+
+function selectLocale({ file, text, kind }, column) {
   try {
-    value = JSON.parse(text);
+    return parse(text, kind, column);
   } catch (error) {
-    // Recent Node versions may include part of a translation in the error.
-    const location = error.message.match(/(?:line \d+ column \d+|position \d+)/g)?.at(-1);
-    throw new Error(`${file}: invalid JSON${location ? ' at ' + location : ''}`);
+    throw new Error(`${file}: ${error.message}`);
   }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${file}: expected a JSON object at the root`);
-  }
-  return value;
 }
 
 // Make controls and the legacy Actions command prefix visible in untrusted text.
@@ -91,13 +109,14 @@ function printReport(report, format) {
     console.log(JSON.stringify(report, null, 2).replaceAll('##[', '\\u0023#['));
     return;
   }
-  for (const { target, issues } of report.results) {
-    if (format === 'text') console.log(`[${issues.length ? 'FAIL' : 'OK'}] ${logText(target)}`);
+  for (const { target, issues, targetColumn } of report.results) {
+    const column = targetColumn ? ` [${targetColumn}]` : '';
+    if (format === 'text') console.log(`[${issues.length ? 'FAIL' : 'OK'}] ${logText(target + column)}`);
     for (const { code, path, detail } of issues) {
       const message = `${path || '(root)'} — ${detail}`;
       if (format === 'github') {
         const file = annotationData(target).replaceAll(':', '%3A').replaceAll(',', '%2C');
-        console.log(`::error file=${file},title=LocaleSift (${code})::${annotationData(message)}`);
+        console.log(`::error file=${file},title=LocaleSift (${code})::${annotationData(column ? column.trimStart() + " " + message : message)}`);
       } else {
         console.log(`  [${code}] ${logText(message)}`);
       }
@@ -108,20 +127,40 @@ function printReport(report, format) {
 }
 
 function main(args) {
-  const { files, format, allowExtra, info } = parseArgs(args);
+  const { files, format, allowExtra, sourceColumn, targetColumn, info } = parseArgs(args);
   if (info) {
     console.log(info);
     return 0;
   }
   const [source, ...targets] = files;
-  const reference = loadLocale(source);
+  const input = readLocale(source);
+  if (sourceColumn && input.kind !== 'csv') {
+    throw new Error('--source-column requires a CSV source');
+  }
+  const reference = selectLocale(input, sourceColumn);
+  if (!targets.length) targets.push(source);
+  let hasCsvTarget = false;
   // Only emit a report once every file has been read and checked successfully.
   const results = targets.map(target => {
-    const issues = audit(reference, loadLocale(target));
-    return { target, issues: allowExtra ? issues.filter(issue => issue.code !== 'extra') : issues };
+    const sameFile = resolve(source) === resolve(target);
+    const current = sameFile ? input : readLocale(target);
+    const translation = selectLocale(current, targetColumn);
+    if (current.kind === 'csv') {
+      hasCsvTarget = true;
+      if (sameFile && translation.column === reference.column) {
+        throw new Error(`${source}: select different CSV columns for the source and target`);
+      }
+    }
+    const issues = audit(reference.data, translation.data);
+    return {
+      target,
+      ...(translation.column && { targetColumn: translation.column }),
+      issues: allowExtra ? issues.filter(issue => issue.code !== 'extra') : issues
+    };
   });
+  if (targetColumn && !hasCsvTarget) throw new Error('--target-column requires a CSV target');
   const total = results.reduce((sum, result) => sum + result.issues.length, 0);
-  printReport({ source, results, total }, format);
+  printReport({ source, ...(reference.column && { sourceColumn: reference.column }), results, total }, format);
   return total ? 1 : 0;
 }
 

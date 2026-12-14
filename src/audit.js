@@ -34,10 +34,7 @@
     }
   }
 
-  function markerDifference(source, target) {
-    const counts = new Map();
-    countMarkers(source, counts, 1);
-    countMarkers(target, counts, -1);
+  function summarize(counts) {
     const missing = [];
     const unexpected = [];
     for (const [marker, count] of counts) {
@@ -46,7 +43,8 @@
       // A pasted file can contain thousands of mismatches in a single string.
       if (list.length === 3) list.push("…");
       if (list.length < 3) {
-        list.push(Math.abs(count) === 1 ? marker : marker + " ×" + Math.abs(count));
+        const label = marker.startsWith("<") && marker.length > 100 ? marker.slice(0, 99) + "…" : marker;
+        list.push(Math.abs(count) === 1 ? label : label + " ×" + Math.abs(count));
       }
     }
     return [
@@ -54,6 +52,83 @@
       unexpected.length && "Unexpected " + unexpected.join(", ") + ".",
     ].filter(Boolean).join(" ");
   }
+
+  function markerDifference(source, target) {
+    const counts = new Map();
+    countMarkers(source, counts, 1);
+    countMarkers(target, counts, -1);
+    return summarize(counts);
+  }
+
+  // Only recognize known formatting tags. A character name like <player>
+  // or a comparison like "HP < 10" is ordinary dialogue.
+  const paired = new Set([
+    "b", "i", "u", "s", "sup", "sub", "color", "size", "mark", "link", "a",
+    "font", "material", "style", "align", "nobr", "noparse", "voffset", "rotate",
+    "smallcaps", "lowercase", "uppercase", "cspace", "mspace"
+  ]);
+  const standalone = new Set(["br", "sprite", "quad", "space", "alpha", "page"]);
+  const tag = /<(\/?)([a-z][a-z0-9-]*)(?=[\s=/>])([^<>\r\n]*)>/gi;
+
+  function countTags(text, counts, delta, side) {
+    const stack = [];
+    for (const [, closing, rawName, rawArgs] of text.matchAll(tag)) {
+      const name = rawName.toLowerCase();
+      if (stack.at(-1) === "noparse" && !(closing && name === "noparse")) continue;
+      if (!paired.has(name) && !standalone.has(name)) continue;
+      const args = rawArgs.trim();
+      if (closing) {
+        if (args || stack.pop() !== name) return "Unmatched </" + name + "> in " + side + ".";
+        continue;
+      }
+
+      // A break or sprite may have a trailing slash. Paired tags require
+      // explicit closing tags. Preserve argument case and quoted text.
+      let params = args;
+      if (standalone.has(name)) {
+        if (params.endsWith("/")) params = params.slice(0, -1).trimEnd();
+      } else {
+        stack.push(name);
+      }
+      const separator = params && !params.startsWith("=") ? " " : "";
+      const key = "<" + name + separator + params + ">";
+      counts.set(key, (counts.get(key) || 0) + delta);
+    }
+    return stack.length ? "Unclosed <" + stack.at(-1) + "> in " + side + "." : "";
+  }
+
+  function markupDifference(source, target) {
+    const counts = new Map();
+    // Whole phrases may move between languages. Validate nesting within
+    // each string separately and compare tag counts with their arguments.
+    return countTags(source, counts, 1, "source") ||
+      countTags(target, counts, -1, "translation") || summarize(counts);
+  }
+
+  function countControls(text, counts, delta) {
+    // Some catalogs store literal escapes, others contain decoded controls.
+    // Consume doubled backslashes first so an escaped slash stays literal.
+    for (const [token] of text.matchAll(/\r\n|[\r\n\t]|\\(?:\\|r\\n|[nt])/g)) {
+      if (token === "\\\\") continue;
+      const key = token === "\t" || token === "\\t" ? "tab" : "line break";
+      counts.set(key, (counts.get(key) || 0) + delta);
+    }
+  }
+
+  function controlDifference(source, target) {
+    // An empty reference imposes no layout on a translation.
+    if (!source.trim()) return "";
+    const counts = new Map();
+    countControls(source, counts, 1);
+    countControls(target, counts, -1);
+    return summarize(counts);
+  }
+
+  const checks = [
+    ["placeholder", markerDifference],
+    ["markup", markupDifference],
+    ["control", controlDifference]
+  ];
 
   function childPath(path, key) {
     return path + "/" + String(key).replace(/~/g, "~0").replace(/\//g, "~1");
@@ -83,7 +158,8 @@
         rightParents.delete(right);
         continue;
       }
-      if (left === right) continue;
+      // Even identical strings can share an unbalanced formatting tag.
+      if (left === right && !(typeof left === "string" && left.includes("<"))) continue;
       const expected = kind(left);
       const actual = kind(right);
       if (right === absent) {
@@ -96,8 +172,10 @@
         if (left.trim() && !right.trim()) {
           results.push({ code: "empty", path, detail: "Translation is empty or whitespace only." });
         } else {
-          const detail = markerDifference(left, right);
-          if (detail) results.push({ code: "placeholder", path, detail });
+          for (const [code, check] of checks) {
+            const detail = check(left, right);
+            if (detail) results.push({ code, path, detail });
+          }
         }
       } else if (expected === "object" || expected === "array") {
         if (leftParents.has(left) || rightParents.has(right)) {

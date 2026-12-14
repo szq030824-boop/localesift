@@ -23,6 +23,9 @@ function inline(tag, file) {
 inline("style", "web/style.css");
 inline("script", "src/audit.js");
 inline("script", "src/locations.js");
+inline("script", "src/lua.js");
+inline("script", "src/csv.js");
+inline("script", "src/catalog.js");
 inline("script", "web/app.js");
 
 mkdirSync(join(root, "dist"), { recursive: true });

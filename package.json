@@ -1,7 +1,7 @@
 {
   "name": "localesift",
-  "version": "0.1.0",
-  "description": "Compare translated JSON catalogs locally or in CI, including placeholder integrity.",
+  "version": "0.2.0",
+  "description": "Check game localization in Lua, CSV and JSON for missing keys, placeholders, rich text and line breaks.",
   "license": "MIT",
   "type": "commonjs",
   "main": "./src/audit.js",
@@ -12,9 +12,10 @@
     "build": "node scripts/pack.js",
     "demo": "node bin/localesift.js examples/en.json examples/zh-CN.json"
   },
+  "homepage": "https://szq030824-boop.github.io/localesift/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/szq030824-boop/localesift.git"
   },
-  "keywords": ["i18n", "json", "localization", "translation", "cli"]
+  "keywords": ["i18n", "json", "lua", "csv", "game-localization", "localization", "translation", "cli"]
 }

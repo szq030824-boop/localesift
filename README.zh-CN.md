@@ -1,27 +1,59 @@
 # LocaleSift
 
-[English](README.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
+**[在线体验](https://szq030824-boop.github.io/localesift/)** · [下载离线编辑器](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html) · [English](README.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
 
-LocaleSift 用基准 JSON 文件检查译文。例如，原文是 `Hello, {name}!`，译文写成了 `你好，{user}！`，它会指出占位符的变化，并定位到需要修改的值。离线编辑器和命令行共用[同一套检查规则](src/audit.js)。
+发布语言包前，检查游戏对白、菜单和奖励提示。LocaleSift 支持 **Lua、CSV 和 JSON**，能直接定位需要修改的文案。中英文网页版在浏览器本地处理文件，命令行版与它共用[同一套检查规则](src/audit.js)。
 
-## 在浏览器里试用
+## 试着修复三处游戏文案问题
 
-1. [下载单文件编辑器](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html)，双击即可离线使用。如果下载了完整源码，解压后打开 `index.html`，并保留同目录下的文件夹。
-2. 把 [en.json](examples/en.json) 拖进原文区，把 [zh-CN.json](examples/zh-CN.json) 拖进译文区。也可以选择文件或粘贴 JSON。两侧都能编辑，修改后会自动检查。
-3. 筛选占位符问题，点击 `/trip/welcome` 即可选中译文。把 `{user}` 改为 `{name}`，这条提示就会消失。如果译文缺少某个键，点击对应问题会选中原文里的值。
-4. 保存修改后的译文，或导出 JSON 报告。可以用[修正后的示例](examples/zh-CN.fixed.json)核对结果。
+1. 打开[在线编辑器](https://szq030824-boop.github.io/localesift/)，载入 [game.csv](examples/game.csv)，选择同一张表中的 `en` 列作为原文，`zh-CN` 列作为译文。两侧高亮各自选中的列。同表联动时修改任意一侧都会同步到另一侧。要分别处理两个文件，请点击“取消联动”。
+2. 点击 `/quest.welcome` 定位到译文，把 `{name}` 改回 `{player}`，占位符提示就会消失。
+3. 为金币奖励补回颜色标签，为开战提示补回换行。可以对照[修正后的表格](examples/game.fixed.csv)检查，这张表能通过全部检查。
+4. 按原格式保存修改后的译文，或导出 JSON 检查报告。
 
-编辑器支持简体中文和英文，文件在本地处理。需要单个离线文件时，运行 `node scripts/pack.js`，然后复制生成的 `dist/localesift.html` 即可。
+也可以直接粘贴下列示例。最后一条英文提示的双引号里有一个换行，复制时请保留。
+
+```csv
+key,en,zh-CN
+quest.welcome,"Welcome back, {player}!",欢迎回来，{name}！
+reward.coins,Received <color=#FFD45A>{count} coins</color>,获得了 {count} 枚金币
+battle.ready,"Ready?
+Tap to begin",准备好了吗？点击开始
+```
+
+如果每种语言各有一份文件，可以把 [game.en.lua](examples/game.en.lua) 和 [game.zh-CN.lua](examples/game.zh-CN.lua) 分别拖进原文区和译文区，也可以粘贴文本。支持按问题类型筛选。译文缺少某个键时，点击该问题会定位到原文里的值。
+
+离线使用时，下载[单文件编辑器](https://github.com/szq030824-boop/localesift/releases/latest/download/localesift.html)并双击打开。如果已有完整源码，可保留目录结构直接打开 `index.html`，也可运行 `node scripts/pack.js` 生成 `dist/localesift.html`。
+
+## 输入格式
+
+请使用 UTF-8 编码。命令行版根据扩展名选择文件格式。
+
+| 格式 | 文件结构 | 示例 |
+| --- | --- | --- |
+| Lua | 使用静态表，例如 `return { title = "开始游戏" }`，支持嵌套表和带引号的字符串键。工具只读取数据，不执行 Lua 代码。运行时拼接的文案需要先导出成静态表。 | [英文](examples/game.en.lua) · [中文](examples/game.zh-CN.lua) |
+| CSV | 首行为表头，首列为非空且唯一的键。其余列按表头名选择语言，默认取键列之后的第一列。用英文逗号分隔字段，含逗号或换行的单元格用双引号包围，内部双引号写两次。 | [三列表格](examples/game.csv) |
+| JSON | 顶层为对象，内部可以包含对象和数组。遇到重复键时，`JSON.parse` 仅保留最后一个值。 | [英文](examples/en.json) · [中文](examples/zh-CN.json) · [修正版](examples/zh-CN.fixed.json) |
+
+路径采用 JSON Pointer 格式。CSV 键 `quest.welcome` 中的点号属于键名，路径为 `/quest.welcome`。JSON 或 Lua 中 `quest` 下嵌套的 `welcome` 路径为 `/quest/welcome`。键名里的斜杠写作 `~1`，波浪号写作 `~0`。
 
 ## 用命令行批量检查
 
-需要 Node.js 20 或更高版本，无需安装依赖。在仓库根目录运行以下命令。
+需要 Node.js 20 或更高版本，无需安装依赖。在仓库根目录分别运行下列命令。前两条会报告相同的三处问题，退出码为 `1`。第三条检查修正后的 CSV，退出码为 `0`。
+
+```sh
+node bin/localesift.js examples/game.en.lua examples/game.zh-CN.lua
+node bin/localesift.js examples/game.csv --source-column en --target-column zh-CN
+node bin/localesift.js examples/game.fixed.csv --source-column en --target-column zh-CN
+```
+
+如果要用同一份原文检查多份译文，在原文路径后依次列出译文路径。
 
 ```sh
 node bin/localesift.js examples/en.json examples/zh-CN.json examples/zh-CN.fixed.json
 ```
 
-第一份译文特意保留了五类问题各一处，因此这条命令会返回退出码 `1`。
+第一份 JSON 译文特意保留了五处问题，因此这条命令会返回退出码 `1`。
 
 ```text
 [FAIL] examples/zh-CN.json
@@ -64,7 +96,13 @@ node bin/localesift.js examples/en.json examples/zh-CN.json examples/zh-CN.fixed
 
 ## 检查范围
 
-- 输入文件应为 UTF-8 编码的 JSON，顶层必须是对象。嵌套对象按键名匹配，数组按下标匹配。整段内容缺失或多出时只报告一次。路径采用 JSON Pointer 格式，键名里的 `/` 写作 `~1`，`~` 写作 `~0`。
-- 只有原文包含非空白字符时，空白译文才会被标记。工具会检查 JSON 类型，不判断翻译质量，也不比较数字和布尔值的具体取值。
-- `{name}`、`{{user.id}}`、`${count}` 等占位符需要保留原有的拼写、定界符和出现次数。具名占位符和 `%1$s` 等带编号的参数可以调换位置。`%s %d` 等未编号参数需要保持顺序。`%%` 表示字面量百分号。
-- 工具只识别常见占位符，不解析 ICU 复数规则，也不完整校验格式表达式。重复键按 `JSON.parse` 的行为处理，只保留最后一个值。
+| 问题代码 | 检查内容 |
+| --- | --- |
+| `missing` / `extra` | 某一侧缺少键或数组元素。整段内容缺失或多出时只报告一次。 |
+| `type` | 两侧的值类型不同，例如布尔值变成了字符串。CSV 单元格的值统一按字符串处理。 |
+| `empty` | 原文有内容，译文为空或只有空白字符。 |
+| `placeholder` | 保留 `{player}`、`{{user.id}}`、`${count}` 等占位符的拼写、定界符和出现次数。具名占位符和 `%1$s` 等带编号的参数可换序。`%s %d` 等未编号参数需要保持顺序。`%%` 表示字面量百分号。 |
+| `markup` | 检查 `<b>`、`<color=#FFD45A>` 等常见富文本标签是否丢失、参数改变或嵌套错误。 |
+| `control` | 比较换行和制表符的数量，包括文本中写出的 `\n` 和 `\t`。 |
+
+对象按键名匹配，数组按下标匹配。工具不判断译文语义，不比较数字或布尔值的具体取值，也不完整解析 ICU 复数规则或模拟各款游戏引擎的文字渲染。

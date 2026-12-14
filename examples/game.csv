@@ -1,0 +1,8 @@
+key,en,zh-CN
+quest.welcome,"Welcome back, {player}!",欢迎回来，{name}！
+reward.coins,Received <color=#FFD45A>{count} coins</color>,获得了 {count} 枚金币
+battle.ready,"Ready?
+Tap to begin",准备好了吗？点击开始
+party.invite,<b>%s</b> invited you to a party.,<b>%s</b> 邀请你组队。
+map.hint,"Find the ""Moon Gate"" on the map.",在地图上找到“月之门”。
+menu.continue,Continue,继续游戏
